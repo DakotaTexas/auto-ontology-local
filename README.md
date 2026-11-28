@@ -6,6 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 # Auto Ontology
 
+> **Unofficial fork: local models only, nothing leaves your network.** This fork of [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) has no built-in model endpoint. It refuses to start until you set an endpoint and a model for each role, and it adds a prompt mode for local servers that ignore `response_format`. See [Run with local models](docs/local-models.md) for setup and an egress check. Not affiliated with or endorsed by NVIDIA. Upstream PR: [NVIDIA/auto-ontology#761](https://github.com/NVIDIA/auto-ontology/pull/761).
+
 [![#1 on the BEAVER leaderboard](https://img.shields.io/badge/BEAVER_leaderboard-%231-76b900)](https://beaverbench.github.io/#leaderboard)
 [![#1 on the BIRD-Interact leaderboard](https://img.shields.io/badge/BIRD--Interact_leaderboard-%231-76b900)](https://bird-interact.github.io/)
 
