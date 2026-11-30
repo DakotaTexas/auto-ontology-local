@@ -8,6 +8,11 @@ SPDX-License-Identifier: Apache-2.0
 
 > **Unofficial fork: local models only, nothing leaves your network.** This fork of [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) has no built-in model endpoint. It refuses to start until you set an endpoint and a model for each role, and it adds a prompt mode for local servers that ignore `response_format`. See [Run with local models](docs/local-models.md) for setup and an egress check. Not affiliated with or endorsed by NVIDIA. Upstream PR: [NVIDIA/auto-ontology#761](https://github.com/NVIDIA/auto-ontology/pull/761).
 
+**Known limits**
+
+- An empty query result can return `0` instead of "no data". This defect is being fixed.
+- The [egress check](docs/local-models.md#check-that-nothing-leaves) covers Auto Ontology containers only. Check the host and other software separately.
+
 [![#1 on the BEAVER leaderboard](https://img.shields.io/badge/BEAVER_leaderboard-%231-76b900)](https://beaverbench.github.io/#leaderboard)
 [![#1 on the BIRD-Interact leaderboard](https://img.shields.io/badge/BIRD--Interact_leaderboard-%231-76b900)](https://bird-interact.github.io/)
 
@@ -39,32 +44,31 @@ enough.
 
 This runs Auto Ontology with Docker Compose against Wide World Importers,
 Microsoft's sample sales database. You need Docker with Compose v2,
-[uv](https://docs.astral.sh/uv/), and model endpoints for the four model roles
-(see [Models](#models)). This quickstart uses the hosted NVIDIA API catalog,
-which needs an NVIDIA API key (`nvapi-...`) from
-[build.nvidia.com](https://build.nvidia.com). The catalog receives the database
-schema, sample values, and your questions. To keep all of that on your own
-machines, use [local models](#run-with-local-models) instead.
+[uv](https://docs.astral.sh/uv/), and local model servers for the four roles
+(see [Models](#models)). Start the model servers before the stack. Chat needs an
+OpenAI-compatible endpoint. Embeddings need `/v1/embeddings`. Reranking needs
+`POST /rerank`. Use vLLM, SGLang, llama.cpp, or Ollama where each server supports
+the required API. See [local model setup](docs/local-models.md) for details.
 
 1. Clone the repository and create `.env`:
 
    ```bash
-   git clone https://github.com/NVIDIA/auto-ontology.git && cd auto-ontology
+   git clone https://github.com/DakotaTexas/auto-ontology-local.git && cd auto-ontology-local
    cp .env.example .env
    ```
 
    Then set these values in `.env`:
 
    ```dotenv
-   DEFAULT_MODELS_API_KEY=nvapi-...
-   DEFAULT_MODELS_ENDPOINT=https://integrate.api.nvidia.com/v1
-   DEFAULT_MODELS_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
-   EMBED_ENDPOINT=https://integrate.api.nvidia.com/v1
-   EMBED_MODEL=nvidia/nemotron-3.5-embed-1b
-   EMBED_API_KEY=nvapi-...
-   RERANK_ENDPOINT=https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking
-   RERANK_MODEL=nvidia/nemotron-3.5-rerank-8b
-   RERANK_API_KEY=nvapi-...
+   REASONING_ENDPOINT=http://host.docker.internal:8000/v1
+   REASONING_MODEL=your-chat-model
+   NON_REASONING_ENDPOINT=http://host.docker.internal:8000/v1
+   NON_REASONING_MODEL=your-chat-model
+   EMBED_ENDPOINT=http://host.docker.internal:8001/v1
+   EMBED_MODEL=your-embedding-model
+   RERANK_ENDPOINT=http://host.docker.internal:8002/rerank
+   RERANK_MODEL=your-rerank-model
+   STRUCTURED_OUTPUT_MODE=prompt
    AUTH_SECRET=<a long random string, e.g. from openssl rand -base64 32>
    APP_URL=http://localhost:3000
    POSTGRES_PASSWORD=<a new password>
@@ -73,10 +77,17 @@ machines, use [local models](#run-with-local-models) instead.
    PGADMIN_PASSWORD=<a new password>
    ```
 
-   Compose publishes Postgres, pgAdmin, and the web app on the host, so replace
-   each default password before you start it. The model lines above are
-   commented out in `.env.example`; the services refuse to start until every
-   role has an endpoint and a model.
+   Replace the model names with names your servers expose. The example uses
+   three model servers on the host. Inside Compose, `localhost` means the
+   container, so use `host.docker.internal` for a host server. On Linux, add
+   `extra_hosts: ["host.docker.internal:host-gateway"]` to each Auto Ontology
+   service that calls a model. Compose publishes Postgres, pgAdmin, and the web
+   app on the host. Replace each default password before you start it. The
+   services refuse to start until every role has an endpoint and a model.
+   For a missing endpoint, the error says: `Model endpoints are not configured.
+   Auto Ontology has no built-in model endpoint, so nothing is sent to a hosted
+   service unless you name it. Set these variables:`. It then lists the missing
+   variables.
 
 2. Start Postgres and load the sample database. The seed script lives in
    auto-ontology-eval; pass it the Postgres password you set:
@@ -449,6 +460,11 @@ and rerank usually do); `*_API_KEY` also falls back to the legacy
 embedding model the same for ingestion and queries.
 [`.env.example`](./.env.example) documents every variable, with a local-server
 example and the hosted NVIDIA API catalog as an explicit, commented-out choice.
+
+**Hosted catalog opt-in.** If you choose the NVIDIA API catalog, uncomment its
+endpoint, model, and API key settings in `.env.example`. Its endpoints receive
+database schema, sample values, query results, and questions. See
+[local model setup](docs/local-models.md#what-leaves-the-process) for details.
 
 **Upgrading.** Earlier versions fell back to the hosted NVIDIA API catalog when
 an endpoint was not set, so a configuration with only `DEFAULT_MODELS_API_KEY`
